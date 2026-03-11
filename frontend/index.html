@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextGen Jobs | AI-Powered Job Portal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="index.html">NextGen Jobs</a>
+            <div class="d-flex gap-2">
+                <a href="login.html" class="btn btn-outline-primary">Log In</a>
+                <a href="register.html" class="btn btn-primary">Sign Up</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container hero-section">
+        <h1 class="hero-title">Find Your Perfect Match</h1>
+        <p class="lead text-muted mb-5 max-w-2xl mx-auto">
+            Our AI-powered skill matching algorithm connects top candidates with leading employers. 
+            Stop searching, start matching.
+        </p>
+        <div class="d-flex gap-3 justify-content-center">
+            <a href="register.html" class="btn btn-primary btn-lg px-5 py-3">Get Started as Candidate</a>
+            <a href="register.html" class="btn btn-secondary btn-lg px-5 py-3 text-white">Post a Job</a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        const user = getUserSession();
+        if (user) {
+            if (user.role === 'EMPLOYER') window.location.href = 'employer_dashboard.html';
+            else window.location.href = 'candidate_dashboard.html';
+        }
+    </script>
+</body>
+</html>

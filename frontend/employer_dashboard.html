@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employer Dashboard | NextGen Jobs</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="#">NextGen Jobs <span class="badge bg-primary ms-2 fs-6">Employer</span></a>
+            <div class="d-flex align-items-center gap-3">
+                <span id="userNameDisplay" class="fw-bold"></span>
+                <button onclick="logout()" class="btn btn-outline-danger btn-sm">Log Out</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5 pt-5">
+        <div class="row mb-4">
+            <div class="col-12 d-flex justify-content-between align-items-center">
+                <h2 class="fw-bold">My Posted Jobs</h2>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#postJobModal">
+                    + Post New Job
+                </button>
+            </div>
+        </div>
+
+        <div class="row" id="jobsList">
+            <!-- Jobs will be populated here -->
+        </div>
+    </div>
+
+    <!-- Post Job Modal -->
+    <div class="modal fade" id="postJobModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content glass-card p-0">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">Post a New Job</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="postJobForm">
+                        <div class="mb-3">
+                            <label class="form-label">Job Title</label>
+                            <input type="text" class="form-control" id="jobTitle" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="jobDesc" rows="3" required></textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label">Required Skills (comma separated)</label>
+                            <input type="text" class="form-control" id="jobSkills" placeholder="e.g. Python, SQL, REST API" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100" id="postBtn">Post Job</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Applications Modal -->
+    <div class="modal fade" id="applicationsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content glass-card p-0">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold" id="appModalTitle">Applications</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Candidate ID</th>
+                                    <th>Match Score</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="applicationsList"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        checkAuth('EMPLOYER');
+        const currentUser = getUserSession();
+        document.getElementById('userNameDisplay').textContent = currentUser.name;
+
+        // Fetch user's jobs
+        async function loadJobs() {
+            try {
+                const res = await fetch(`${API_BASE}/jobs/employer/${currentUser.id}`);
+                const jobs = await res.json();
+                const container = document.getElementById('jobsList');
+                
+                if (jobs.length === 0) {
+                    container.innerHTML = '<div class="col-12 text-center text-muted my-5">No jobs posted yet.</div>';
+                    return;
+                }
+
+                container.innerHTML = jobs.map(job => `
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="job-card glass-card h-100 d-flex flex-column">
+                            <h4 class="fw-bold mb-2">${job.title}</h4>
+                            <p class="text-muted small mb-3 flex-grow-1">${job.description}</p>
+                            <div class="mb-3">
+                                ${formatSkillsList(job.requiredSkills)}
+                            </div>
+                            <button class="btn btn-outline-primary w-100 mt-auto" onclick="viewApplications(${job.id}, '${job.title}')">
+                                View Applications
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading jobs:', error);
+            }
+        }
+
+        // Add Job
+        document.getElementById('postJobForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('postBtn');
+            btn.disabled = true;
+
+            const jobData = {
+                title: document.getElementById('jobTitle').value,
+                description: document.getElementById('jobDesc').value,
+                requiredSkills: document.getElementById('jobSkills').value,
+                employerId: currentUser.id
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/jobs`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(jobData)
+                });
+
+                if (res.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('postJobModal')).hide();
+                    document.getElementById('postJobForm').reset();
+                    loadJobs();
+                }
+            } catch (error) {
+                alert('Error posting job');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // View Apps
+        async function viewApplications(jobId, jobTitle) {
+            document.getElementById('appModalTitle').textContent = `Applications: ${jobTitle}`;
+            const tbody = document.getElementById('applicationsList');
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center">Loading...</td></tr>';
+            
+            const modal = new bootstrap.Modal(document.getElementById('applicationsModal'));
+            modal.show();
+
+            try {
+                const res = await fetch(`${API_BASE}/applications/job/${jobId}`);
+                const apps = await res.json();
+                
+                if (apps.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No applications yet.</td></tr>';
+                    return;
+                }
+
+                // Sort by match score highly matching first
+                apps.sort((a,b) => b.matchScore - a.matchScore);
+
+                tbody.innerHTML = apps.map(app => `
+                    <tr>
+                        <td class="align-middle">Candidate #${app.candidateId}</td>
+                        <td class="align-middle">
+                            <span class="badge ${app.matchScore >= 70 ? 'bg-success' : (app.matchScore >= 40 ? 'bg-warning' : 'bg-danger')}">
+                                ${app.matchScore.toFixed(1)}% Match
+                            </span>
+                        </td>
+                        <td class="align-middle"><span class="application-status status-${app.status}">${app.status}</span></td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-danger text-center">Error loading data</td></tr>';
+            }
+        }
+
+        loadJobs();
+    </script>
+</body>
+</html>
